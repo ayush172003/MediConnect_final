@@ -17,6 +17,9 @@ import { PatientDashboardComponent } from './pages/patient-dashboard/patient-das
 import { DoctorDashboardComponent } from './pages/doctor-dashboard/doctor-dashboard.component';
 import { AdminDashboardComponent } from './pages/admin-dashboard/admin-dashboard.component';
 import { FilterByUploaderPipe } from './core/pipes/filter-by-uploader.pipe';
+import { NotificationComponent } from './shared/notification/notification.component';
+import { PrescriptionViewComponent } from './shared/prescription-view/prescription-view.component';
+import { PrescriptionPrintComponent } from './pages/prescription-print/prescription-print.component';
 
 @NgModule({
   declarations: [
@@ -31,7 +34,10 @@ import { FilterByUploaderPipe } from './core/pipes/filter-by-uploader.pipe';
     PatientDashboardComponent,
     DoctorDashboardComponent,
     AdminDashboardComponent,
-    FilterByUploaderPipe
+    FilterByUploaderPipe,
+    NotificationComponent,
+    PrescriptionViewComponent,
+    PrescriptionPrintComponent
   ],
   imports: [
     BrowserModule,

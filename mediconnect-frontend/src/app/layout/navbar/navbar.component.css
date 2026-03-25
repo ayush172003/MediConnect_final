@@ -10,6 +10,10 @@
   border-top: none;
 }
 
+.nav-links {
+  margin-left: auto;
+}
+
 .h-navbar {
   height: 80px;
 }
@@ -53,10 +57,12 @@
   display: none;
   position: absolute;
   right: 0;
-  top: calc(100% - 10px); /* Overlap slightly to prevent mouse-out */
+  top: calc(100% - 10px);
+  /* Overlap slightly to prevent mouse-out */
   min-width: 180px;
   z-index: 1;
-  padding: 15px 0 10px 0; /* Extra top padding to bridge the gap */
+  padding: 15px 0 10px 0;
+  /* Extra top padding to bridge the gap */
   margin-top: 0;
 }
 

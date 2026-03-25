@@ -31,7 +31,7 @@
         <a [routerLink]="getDashboardLink()" class="nav-item">Dashboard</a>
         <div class="user-profile flex items-center gap-2">
           <div class="avatar">{{ currentUser.name.charAt(0) }}</div>
-          <span class="user-name">Hi, {{ currentUser.name.split(' ')[0] }}</span>
+          <span class="user-name">Hi, {{ currentUser.name }}</span>
           <button (click)="logout()" class="btn btn-outline btn-sm">Logout</button>
         </div>
       </ng-container>

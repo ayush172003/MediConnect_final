@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import lombok.extern.slf4j.Slf4j;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -22,6 +23,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class DoctorService {
 
     private final DoctorRepository doctorRepository;
@@ -42,12 +44,18 @@ public class DoctorService {
 
     public List<Appointment> getTodayAppointments(String email) {
         Doctor doctor = getDoctorProfile(email);
-        return appointmentRepository.findByDoctorIdAndAppointmentDate(doctor.getId(), LocalDate.now());
+        log.info("Fetching today appointments for doctor: {} (ID: {})", doctor.getName(), doctor.getId());
+        List<Appointment> apps = appointmentRepository.findByDoctorIdAndAppointmentDate(doctor.getId(), LocalDate.now());
+        log.info("Found {} appointments today", apps.size());
+        return apps;
     }
 
     public List<Appointment> getAllAppointments(String email) {
         Doctor doctor = getDoctorProfile(email);
-        return appointmentRepository.findByDoctorIdOrderByAppointmentDateDescTimeSlotDesc(doctor.getId());
+        log.info("Fetching all appointments for doctor: {} (ID: {})", doctor.getName(), doctor.getId());
+        List<Appointment> apps = appointmentRepository.findByDoctorIdOrderByAppointmentDateDescTimeSlotDesc(doctor.getId());
+        log.info("Found {} appointments total", apps.size());
+        return apps;
     }
 
     @Transactional
@@ -148,16 +156,36 @@ public class DoctorService {
 
     @Transactional
     public void setAvailability(String email, List<DoctorAvailability> availabilities) {
-        Doctor doctor = getDoctorProfile(email);
-        // Clear existing availability for this doctor
-        List<DoctorAvailability> current = availabilityRepository.findByDoctorId(doctor.getId());
-        availabilityRepository.deleteAll(current);
+        try {
+            Doctor doctor = getDoctorProfile(email);
+            log.info("Setting availability for doctor: {} (ID: {}). New slots count: {}", doctor.getName(), doctor.getId(), availabilities != null ? availabilities.size() : "null");
+            
+            if (availabilities == null) {
+                throw new IllegalArgumentException("Availability list cannot be null");
+            }
 
-        // Set new availability
-        availabilities.forEach(a -> {
-            a.setDoctor(doctor);
-            availabilityRepository.save(a);
-        });
+            // Clear existing availability for this doctor
+            List<DoctorAvailability> current = availabilityRepository.findByDoctorId(doctor.getId());
+            log.info("Deleting {} current slots", current.size());
+            availabilityRepository.deleteAll(current);
+            availabilityRepository.flush(); // Ensure deletes are processed
+
+            // Set new availability
+            for (DoctorAvailability a : availabilities) {
+                if (a.getDayOfWeek() == null || a.getStartTime() == null || a.getEndTime() == null) {
+                    log.error("Invalid availability slot received: Day={}, Start={}, End={}", a.getDayOfWeek(), a.getStartTime(), a.getEndTime());
+                    throw new IllegalArgumentException("Day of week, start time, and end time are required for all slots");
+                }
+                a.setId(null); // Force as new entity
+                a.setDoctor(doctor);
+                log.info("Saving slot: {} {}-{}", a.getDayOfWeek(), a.getStartTime(), a.getEndTime());
+                availabilityRepository.save(a);
+            }
+            log.info("Availability save completed successfully.");
+        } catch (Exception e) {
+            log.error("CRITICAL ERROR in setAvailability: {}", e.getMessage(), e);
+            throw e; // Rethrow to trigger transactional rollback and return 500
+        }
     }
 
     public List<DoctorAvailability> getAvailability(String email) {
@@ -199,7 +227,7 @@ public class DoctorService {
 
     public List<LocalTime> getAvailableSlots(Long doctorId, LocalDate date) {
         String dayOfWeekStr = date.getDayOfWeek().name();
-        DoctorAvailability.DayOfWeek dayOfWeek = DoctorAvailability.DayOfWeek.valueOf(dayOfWeekStr);
+        com.mediconnect.entity.DayOfWeek dayOfWeek = com.mediconnect.entity.DayOfWeek.valueOf(dayOfWeekStr);
         List<DoctorAvailability> availabilities = availabilityRepository.findByDoctorIdAndDayOfWeek(doctorId, dayOfWeek);
 
         if (availabilities.isEmpty()) {

@@ -25,10 +25,6 @@
       </div>
     </div>
 
-    <div *ngIf="errorMessage" class="error-alert mb-6 p-4 rounded-md">
-      {{ errorMessage }}
-    </div>
-
     <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" autocomplete="off">
       <div class="form-group">
         <label class="form-label" for="email">Email Address</label>
@@ -67,9 +63,9 @@
         </div>
       </div>
 
-      <button type="submit" class="btn btn-primary w-full" [disabled]="isLoading">
+      <button type="submit" class="btn btn-primary w-full" [disabled]="loginForm.invalid || isLoading">
         <span *ngIf="isLoading">Logging in...</span>
-        <span *ngIf="!isLoading">Login as {{ selectedRole | titlecase }}</span>
+        <span *ngIf="!isLoading">Secure Login as {{ selectedRole | titlecase }}</span>
       </button>
     </form>
 

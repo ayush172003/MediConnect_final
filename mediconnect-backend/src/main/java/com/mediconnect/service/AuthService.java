@@ -116,6 +116,20 @@ public class AuthService {
         );
         var user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new IllegalArgumentException("Invalid email or password"));
+
+        // Enforce role-based login
+        if (request.getRole() == null || request.getRole().isBlank()) {
+             throw new IllegalArgumentException("Internal Error: Security role context missing.");
+        }
+
+        String requestedRole = request.getRole().toUpperCase();
+        if (!requestedRole.startsWith("ROLE_")) {
+            requestedRole = "ROLE_" + requestedRole;
+        }
+        if (!user.getRole().name().equals(requestedRole)) {
+            throw new IllegalArgumentException("Unauthorized: This account is registered as a " + 
+                user.getRole().name().substring(5).toLowerCase() + ". Please log in via the correct portal.");
+        }
                 
         if (!user.isActive()) {
              throw new IllegalArgumentException("Account is inactive pending verification or disabled by admin.");

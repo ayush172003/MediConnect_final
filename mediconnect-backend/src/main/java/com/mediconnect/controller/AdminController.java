@@ -39,6 +39,17 @@ public class AdminController {
         return ResponseEntity.ok(adminService.getAllPatients());
     }
 
+    @GetMapping("/appointments")
+    public ResponseEntity<List<com.mediconnect.entity.Appointment>> getAllAppointments() {
+        return ResponseEntity.ok(adminService.getAllAppointments());
+    }
+
+    @DeleteMapping("/patients/{patientId}")
+    public ResponseEntity<?> deletePatient(@PathVariable(name = "patientId") Long patientId) {
+        adminService.deletePatient(patientId);
+        return ResponseEntity.ok(java.util.Collections.singletonMap("message", "Patient deleted successfully."));
+    }
+
     @PostMapping("/doctors/{doctorId}/verify")
     public ResponseEntity<?> verifyDoctor(@PathVariable(name = "doctorId") Long doctorId, @RequestParam(name = "verify") boolean verify) {
         adminService.verifyDoctor(doctorId, verify);

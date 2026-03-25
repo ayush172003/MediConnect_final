@@ -1,182 +1,448 @@
-<div class="dashboard-page py-12">
-  <div class="container">
-    
-    <div class="flex justify-between items-center mb-8">
-      <div>
-        <h2 class="h2">Doctor Dashboard</h2>
-        <p class="text-muted">Manage your appointments and view patient records.</p>
+<div class="dashboard-page pt-8 pb-12 bg-[#f8fafc] min-h-screen">
+
+  <!-- Global Message Toast -->
+  <div *ngIf="message" class="fixed top-6 right-6 z-[9999] animate-fade-in p-4 rounded-xl shadow-premium border max-w-sm flex items-start gap-3"
+       [ngClass]="isError ? 'bg-red-50 border-red-200 text-red-800' : 'bg-green-50 border-green-200 text-green-800'"
+       style="position:fixed; top:24px; right:24px; z-index:9999; animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);">
+    <div class="text-xl leading-none mt-1">{{ isError ? '⚠️' : '✅' }}</div>
+    <div>
+      <p class="font-bold text-xs mb-1 uppercase tracking-wider opacity-80">{{ isError ? 'Error' : 'Success' }}</p>
+      <p class="text-sm font-semibold">{{ message }}</p>
+    </div>
+  </div>
+
+  <div class="container-fluid px-10 max-w-[1600px] mx-auto">
+
+    <!-- Header with Breadcrumbs/Title -->
+    <div class="mb-10 animate-fade-in">
+      <div class="flex items-center gap-2 text-[10px] font-bold text-primary uppercase tracking-[0.3em] mb-2">
+        <span>Doctor</span>
+        <span class="opacity-30">/</span>
+        <span class="text-main">Dashboard</span>
       </div>
-      
-      <div class="tabs flex gap-4">
-        <button class="btn" [ngClass]="activeTab === 'today' ? 'btn-primary' : 'btn-outline'" (click)="activeTab = 'today'">Today's Appointments</button>
-        <button class="btn" [ngClass]="activeTab === 'all' ? 'btn-primary' : 'btn-outline'" (click)="activeTab = 'all'">All Appointments</button>
-        <button class="btn" [ngClass]="activeTab === 'records' ? 'btn-primary' : 'btn-outline'" (click)="activeTab = 'records'">Patient Records</button>
-        <button class="btn" [ngClass]="activeTab === 'availability' ? 'btn-primary' : 'btn-outline'" (click)="activeTab = 'availability'">Manage Availability</button>
-      </div>
+      <h2 class="h2 text-4xl font-extrabold text-main mb-2 tracking-tight">Welcome back, {{ doctorProfile?.name ||
+        currentUser?.name }}</h2>
+      <p class="text-muted text-lg">Your medical practice overview and patient management system.</p>
     </div>
 
-    <div *ngIf="message" class="mb-6 p-4 rounded-md" [ngClass]="isError ? 'bg-danger text-white' : 'bg-success text-white'">
-      {{ message }}
-    </div>
-
-    <!-- Today's / All Appointments Tab -->
-    <div *ngIf="activeTab === 'today' || activeTab === 'all'" class="animate-fade-in card">
-      <h3 class="h4 mb-6">{{ activeTab === 'today' ? "Today's Appointments" : "All Appointments" }}</h3>
-      <div class="grid gap-4">
-        <div *ngFor="let appt of (activeTab === 'today' ? todayAppointments : allAppointments)" 
-             class="border rounded-md p-4 flex justify-between items-center"
-             [ngClass]="{'bg-light opacity-60': appt.status === 'COMPLETED' || appt.status === 'CANCELLED'}">
-             
-          <div>
-            <div class="flex items-center gap-3 mb-1">
-              <span class="font-bold text-lg">{{ appt.patient?.name }}</span>
-              <span class="text-xs bg-gray-200 px-2 py-0.5 rounded font-mono" title="Patient ID">[{{ appt.patient?.patientIdentifier }}]</span>
-              <span class="badge" [ngClass]="{
-                'badge-success': appt.status === 'CONFIRMED',
-                'badge-warning': appt.status === 'PENDING',
-                'badge-primary': appt.status === 'COMPLETED',
-                'badge-danger': appt.status === 'CANCELLED'
-              }">{{ appt.status }}</span>
-            </div>
-            <p class="text-muted text-sm">Date: {{ appt.appointmentDate }} | Time: {{ appt.timeSlot }}</p>
-            <p class="text-muted text-sm">Contact: {{ appt.patient?.mobile }}</p>
-          </div>
-          
-          <div class="flex gap-2" *ngIf="appt.status === 'CONFIRMED'">
-            <input type="file" #fileInp class="hidden" (change)="onFileSelected($event, appt.patient?.id)">
-            <button class="btn btn-outline btn-sm" (click)="fileInp.click()" [disabled]="isUploading">
-               {{ isUploading && uploadPatientId === appt.patient?.id ? '...' : 'Upload Report' }}
-            </button>
-            <button class="btn btn-outline text-danger border-danger btn-sm" (click)="updateStatus(appt.id, 'CANCELLED')">Cancel</button>
-            <button class="btn btn-primary btn-sm" (click)="openPrescriptionModal(appt)">Complete & Prescribe</button>
-          </div>
-        </div>
-        
-        <div *ngIf="(activeTab === 'today' ? todayAppointments : allAppointments).length === 0" class="text-center py-8 text-muted border border-dashed rounded-md">
-          No appointments found.
-        </div>
+    <!-- Navigation Tabs -->
+    <div class="nav-tabs-container animate-fade-in mb-12">
+      <div class="nav-tab" [class.active]="activeTab === 'overview'" (click)="activeTab = 'overview'">
+        <span class="tab-icon">📊</span> Overview
+      </div>
+      <div class="nav-tab" [class.active]="activeTab === 'appointments'" (click)="activeTab = 'appointments'">
+        <span class="tab-icon">📅</span> Appointments
+      </div>
+      <div class="nav-tab" [class.active]="activeTab === 'records'" (click)="activeTab = 'records'">
+        <span class="tab-icon">📁</span> Medical Records
+      </div>
+      <div class="nav-tab" [class.active]="activeTab === 'availability'" (click)="activeTab = 'availability'">
+        <span class="tab-icon">⏰</span> Availability
+      </div>
+      <div class="nav-tab" [class.active]="activeTab === 'reviews'" (click)="activeTab = 'reviews'">
+        <span class="tab-icon">⭐</span> Patient Reviews
       </div>
     </div>
 
-    <!-- Patient Records Tab -->
-    <div *ngIf="activeTab === 'records'" class="animate-fade-in card">
-      <h3 class="h4 mb-6">Patient Medical History</h3>
-      <div class="grid gap-6">
-        <div *ngFor="let record of medicalRecords" class="border rounded-lg p-6 bg-light border-l-4 border-l-primary">
-          <div class="flex justify-between items-start mb-4">
-            <div>
-              <h4 class="font-bold text-xl mb-1 text-main">{{ record.patient?.name }}</h4>
-              <p class="text-xs font-mono text-muted mb-2">Identifier: {{ record.patient?.patientIdentifier }}</p>
-              <p class="text-sm text-muted">Last Updated: {{ record.lastUpdatedAt | date:'mediumDate' }}</p>
-            </div>
-            <button class="btn btn-outline btn-sm" (click)="recordFileInp.click()" [disabled]="isUploading">
-                + Upload Doc
-            </button>
-            <input type="file" #recordFileInp class="hidden" (change)="onFileSelected($event, record.patient?.id)">
-          </div>
+    <div class="flex flex-col gap-8">
+      <!-- Active Content Area -->
+      <div
+        class="bg-white rounded-3xl shadow-premium p-8 min-h-[600px] animate-fade-in relative z-10 overflow-hidden border-gray-100">
 
-          <div class="space-y-4 mt-6">
-            <h5 class="text-sm font-bold uppercase tracking-wider text-muted mb-2">Prescriptions</h5>
-            <div *ngFor="let pres of record.prescriptions" class="bg-white p-4 rounded-md shadow-sm border border-secondary-light">
-              <div class="flex justify-between mb-2">
-                <span class="font-bold text-main">{{ pres.diagnosis }}</span>
-                <span class="text-xs text-muted">{{ pres.createdAt | date:'short' }}</span>
+        <!-- Tab: Overview -->
+        <div *ngIf="activeTab === 'overview'" class="animate-fade-in">
+          <h3 class="h4 mb-6 text-main">Dashboard Overview</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div class="overview-metric-card bg-primary-light border-primary/10">
+              <p class="text-xs font-bold text-primary uppercase tracking-widest mb-3">Upcoming Schedule</p>
+              <div class="flex items-center justify-between">
+                <p class="text-3xl font-bold text-main">{{ todayAppointments.length }} Today</p>
+                <span class="text-4xl">📅</span>
               </div>
-              <p class="text-sm"><strong>Medicines:</strong> {{ pres.medicines }}</p>
-            </div>
-            <div *ngIf="!record.prescriptions || record.prescriptions.length === 0" class="text-sm text-muted italic">
-              No prescriptions found for this patient.
             </div>
 
-            <h5 class="text-sm font-bold uppercase tracking-wider text-muted mt-6 mb-2">Shared Clinical Documents</h5>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div *ngFor="let file of record.medicalFiles" class="bg-white p-3 rounded-md shadow-sm border border-primary-light flex justify-between items-center group">
-                <div class="flex items-center gap-2 overflow-hidden">
-                  <span class="text-lg">📄</span>
-                  <div class="overflow-hidden">
-                    <p class="text-xs font-bold truncate mb-0" [title]="file.originalName">{{ file.originalName }}</p>
-                    <p class="text-[10px] text-muted">{{ file.uploadedAt | date:'shortDate' }}</p>
+            <div class="overview-metric-card bg-secondary/5 border-secondary/10"
+              style="background-color: rgba(14, 165, 233, 0.05);">
+              <p class="text-xs font-bold text-secondary uppercase tracking-widest mb-3">Patient Network</p>
+              <div class="flex items-center justify-between">
+                <p class="text-3xl font-bold text-main">{{ allAppointments.length }} Total</p>
+                <span class="text-4xl">👥</span>
+              </div>
+            </div>
+
+            <div class="overview-metric-card bg-yellow-50 border-yellow-100">
+              <p class="text-xs font-bold text-yellow-600 uppercase tracking-widest mb-3">Overall Rating</p>
+              <div class="flex items-center justify-between">
+                <p class="text-3xl font-bold text-main">{{ doctorProfile?.rating || 0 | number:'1.1-1' }} / 5.0</p>
+                <span class="text-4xl">⭐</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Activity or Other Stats could go here -->
+          <div class="mt-12 p-8 rounded-3xl bg-gray-50/50 border border-gray-100">
+            <h4 class="text-lg font-bold mb-4">Quick Tip</h4>
+            <p class="text-muted">You can manage your availability slots in the <strong>Availability</strong> tab to let
+              patients know when you're free for consultations.</p>
+          </div>
+        </div>
+
+        <!-- Tab: Appointments -->
+        <div *ngIf="activeTab === 'appointments'" class="animate-fade-in">
+          <div class="flex justify-between items-center mb-8">
+            <h3 class="h4 text-main">Scheduled Appointments</h3>
+            <span class="badge badge-primary">{{ allAppointments.length }} Total</span>
+          </div>
+
+          <div class="grid gap-6">
+            <div *ngFor="let appt of allAppointments"
+              class="p-6 rounded-3xl bg-white border border-gray-100 hover:border-primary/30 transition-all shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-6"
+              [ngClass]="{'opacity-60 bg-gray-50/30': appt.status === 'COMPLETED' || appt.status === 'CANCELLED'}">
+
+              <div class="flex-1">
+                <div class="flex items-center flex-wrap gap-3 mb-3">
+                  <span class="font-bold text-2xl text-main">{{ appt.patient?.name }}</span>
+                  <span
+                    class="text-[10px] bg-gray-100 px-2 py-1 rounded-full font-bold text-gray-500 uppercase tracking-tighter"
+                    title="Patient ID">#{{ appt.patient?.patientIdentifier }}</span>
+                  <span class="badge" [ngClass]="{
+                    'badge-success': appt.status === 'CONFIRMED',
+                    'badge-warning': appt.status === 'PENDING',
+                    'badge-primary': appt.status === 'COMPLETED',
+                    'badge-danger': appt.status === 'CANCELLED'
+                  }">{{ appt.status }}</span>
+                </div>
+                <div class="flex items-center gap-6 text-sm text-muted">
+                  <div class="flex items-center gap-2">
+                    <span class="text-primary opacity-60">📅</span> {{ appt.appointmentDate }}
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-primary opacity-60">⏰</span> {{ appt.timeSlot }}
                   </div>
                 </div>
-                <button class="btn btn-icon btn-sm opacity-0 group-hover:opacity-100 transition-opacity" (click)="viewFile(file.id)" title="View File">👁️</button>
+                <p class="text-muted text-sm mt-3 flex items-center gap-2">
+                  <span class="opacity-60">📞</span> {{ appt.patient?.mobile }}
+                </p>
+              </div>
+
+              <div class="flex items-center gap-3 w-full md:w-auto mt-4 md:mt-0" *ngIf="appt.status === 'CONFIRMED'">
+                <input type="file" #fileInp class="hidden" (change)="onFileSelected($event, appt.patient?.id)">
+                <button class="btn btn-outline btn-sm flex-1 md:flex-none" (click)="fileInp.click()"
+                  [disabled]="isUploading">
+                  {{ isUploading && uploadPatientId === appt.patient?.id ? '...' : 'Upload Report' }}
+                </button>
+                <button class="btn btn-outline text-danger border-danger btn-sm flex-1 md:flex-none"
+                  (click)="updateStatus(appt.id, 'CANCELLED')">Cancel</button>
+                <button class="btn btn-primary btn-sm flex-[2] md:flex-none"
+                  (click)="openPrescriptionModal(appt)">Complete & Prescribe</button>
               </div>
             </div>
-            <div *ngIf="!record.medicalFiles || record.medicalFiles.length === 0" class="text-sm text-muted italic">
-              No shared documents found.
+
+            <div *ngIf="allAppointments.length === 0"
+              class="text-center py-20 text-muted border border-dashed rounded-3xl bg-gray-50/30">
+              <div class="text-6xl mb-6 opacity-20">📅</div>
+              <p class="font-bold text-xl mb-2">No Appointments Scheduled</p>
+              <p class="text-sm">When patients book slots, they will appear here.</p>
             </div>
           </div>
         </div>
-      </div>
-    </div>
 
-    <!-- Availability Tab -->
-    <div *ngIf="activeTab === 'availability'" class="animate-fade-in card">
-      <div class="flex justify-between items-center mb-6">
-        <h3 class="h4">Set Your Working Hours</h3>
-        <button class="btn btn-primary" (click)="saveAvailability()">Save All Changes</button>
-      </div>
-
-      <div class="space-y-6">
-        <div *ngFor="let day of daysOfWeek" class="border rounded-lg p-6">
-          <div class="flex justify-between items-center mb-4">
-            <h4 class="font-bold text-lg text-primary">{{ day | titlecase }}</h4>
-            <button class="btn btn-outline btn-sm" (click)="addAvailability(day)">+ Add Slot</button>
+        <!-- Tab: Patient Records -->
+        <div *ngIf="activeTab === 'records'" class="animate-fade-in">
+          <div class="flex justify-between items-center mb-8">
+            <h3 class="h4 text-main">Patient Medical History</h3>
+            <span class="text-sm font-bold text-muted">{{ medicalRecords.length }} Records Found</span>
           </div>
 
-          <div class="grid gap-4">
-            <div *ngFor="let avail of availabilities; let i = index">
-              <div *ngIf="avail.dayOfWeek === day" class="flex items-center gap-4 bg-light p-3 rounded-md">
-                <div class="flex-1">
-                  <label class="text-xs text-muted block mb-1">Start Time</label>
-                  <input type="time" [(ngModel)]="avail.startTime" class="form-control form-control-sm">
+          <div class="grid gap-8">
+            <div *ngFor="let record of medicalRecords"
+              class="rounded-3xl p-8 bg-white shadow-sm border border-gray-100 border-l-[12px] border-l-primary relative overflow-hidden group">
+              <!-- Watermark removed to fix overlap issue -->
+              <div class="flex flex-col md:flex-row justify-between items-start mb-8 gap-4 relative z-10">
+                <div>
+                  <h4 class="font-bold text-3xl text-main mb-2">{{ record.patient?.name }}</h4>
+                  <div class="flex items-center gap-4">
+                    <span
+                      class="text-xs font-bold text-primary bg-primary-light px-3 py-1 rounded-full uppercase tracking-widest">ID:
+                      {{ record.patient?.patientIdentifier }}</span>
+                    <span class="text-xs text-muted font-medium">Last Sync: {{ record.lastUpdatedAt | date:'mediumDate'
+                      }}</span>
+                  </div>
                 </div>
-                <div class="flex-1">
-                  <label class="text-xs text-muted block mb-1">End Time</label>
-                  <input type="time" [(ngModel)]="avail.endTime" class="form-control form-control-sm">
+                <div class="flex gap-3 w-full md:w-auto">
+                  <button class="btn btn-primary btn-sm flex-1 md:flex-none shadow-premium"
+                    (click)="recordFileInp.click()" [disabled]="isUploading">
+                    + New Document
+                  </button>
+                  <input type="file" #recordFileInp class="hidden"
+                    (change)="onFileSelected($event, record.patient?.id)">
                 </div>
-                <div class="flex-1">
-                  <label class="text-xs text-muted block mb-1">Slot Mins</label>
-                  <input type="number" [(ngModel)]="avail.slotDuration" class="form-control form-control-sm">
+              </div>
+
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 relative z-10">
+                <!-- Prescriptions -->
+                <div class="bg-gray-50/50 p-6 rounded-3xl border border-gray-100">
+                  <h5 class="text-xs font-bold uppercase tracking-[0.2em] text-primary mb-6 flex items-center gap-2">
+                    <span class="text-lg">💊</span> Recent Prescriptions
+                  </h5>
+                  <div class="grid gap-4">
+                    <div *ngFor="let pres of record.prescriptions"
+                      class="bg-white p-5 rounded-2xl border border-gray-100 flex justify-between items-center hover:shadow-md transition-all group">
+                      <div class="flex-1 overflow-hidden">
+                        <p class="text-lg font-bold text-main mb-1 truncate">{{ pres.diagnosis }}</p>
+                        <p class="text-[10px] text-muted font-medium uppercase tracking-wider">{{ pres.createdAt |
+                          date:'longDate' }}</p>
+                      </div>
+                      <button class="btn btn-link btn-sm text-primary font-bold"
+                        (click)="openPrescriptionPrint(pres.id)">View PDF</button>
+                    </div>
+                  </div>
+                  <div *ngIf="!record.prescriptions || record.prescriptions.length === 0"
+                    class="text-center py-8 text-muted italic">
+                    <p class="text-2xl mb-2 opacity-20">💊</p>
+                    <p class="text-xs">No active prescriptions recorded.</p>
+                  </div>
                 </div>
-                <button class="btn btn-outline text-danger border-none p-2 mt-4" (click)="removeAvailability(i)">🗑️</button>
+
+                <!-- Documents -->
+                <div class="bg-gray-50/50 p-6 rounded-3xl border border-gray-100">
+                  <h5 class="text-xs font-bold uppercase tracking-[0.2em] text-secondary mb-6 flex items-center gap-2">
+                    <span class="text-lg">📄</span> Clinical Documents
+                  </h5>
+                  <div class="grid gap-4">
+                    <div *ngFor="let file of record.medicalFiles"
+                      class="bg-white p-4 rounded-2xl border border-gray-100 flex justify-between items-center hover:shadow-md transition-all group">
+                      <div class="flex items-center gap-4 flex-1 overflow-hidden">
+                        <div
+                          class="w-12 h-12 bg-secondary/10 text-secondary flex items-center justify-center rounded-2xl text-2xl">
+                          📄</div>
+                        <div class="overflow-hidden">
+                          <p class="text-sm font-bold text-main truncate mb-1" [title]="file.originalName">{{
+                            file.originalName }}</p>
+                          <p class="text-[10px] text-muted font-medium">{{ file.uploadedAt | date:'shortDate' }} • {{
+                            (file.fileSize / 1024) | number:'1.0-0' }} KB</p>
+                        </div>
+                      </div>
+                      <button class="btn btn-icon btn-sm text-secondary hover:bg-secondary/10 p-2 rounded-xl"
+                        (click)="viewFile(file.id)" title="View File">👁️</button>
+                    </div>
+                  </div>
+                  <div *ngIf="!record.medicalFiles || record.medicalFiles.length === 0"
+                    class="text-center py-8 text-muted italic">
+                    <p class="text-2xl mb-2 opacity-20">📄</p>
+                    <p class="text-xs">No documents shared by patient.</p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-          
-          <div *ngIf="!hasAvailability(day)" class="text-sm text-muted italic">
-            Off work
+        </div>
+
+        <!-- Tab: Availability -->
+        <div *ngIf="activeTab === 'availability'" class="animate-fade-in">
+          <div class="flex justify-between items-center mb-8">
+            <div>
+              <h3 class="h4 text-main">Working Hours</h3>
+              <p class="text-sm text-muted">Configure your weekly availability slots for patients.</p>
+            </div>
+            <button class="btn btn-primary shadow-premium" (click)='saveAvailability()'>Save All Changes</button>
+          </div>
+
+          <div class="flex gap-3 overflow-x-auto pb-4 mb-8 border-b border-gray-100 scrollbar-hide">
+            <button *ngFor="let day of daysOfWeek" class="btn btn-sm px-6 rounded-2xl transition-all"
+              [ngClass]="selectedDay === day ? 'btn-primary' : 'btn-outline border-gray-200 text-muted'"
+              (click)="selectedDay = day">
+              {{ day | titlecase }}
+            </button>
+          </div>
+
+          <div class="animate-fade-in" *ngIf="selectedDay">
+            <div class="flex justify-between items-center mb-6">
+              <h4 class="font-bold text-xl text-main">{{ selectedDay | titlecase }} Schedule</h4>
+              <button class="btn btn-outline btn-sm px-5" (click)="addAvailability(selectedDay)">+ Add New Slot</button>
+            </div>
+
+            <div class="grid gap-4">
+              <div *ngFor="let avail of availabilities; let i = index">
+                <div *ngIf="avail.dayOfWeek === selectedDay"
+                  class="flex flex-wrap items-center gap-6 bg-gray-50/50 p-6 rounded-3xl border border-gray-100 hover:border-primary/20 transition-all group">
+                  <div class="flex-1 min-w-[120px]">
+                    <label class="text-[10px] font-bold text-primary uppercase tracking-[0.2em] block mb-2">Start
+                      Time</label>
+                    <input type="time" [(ngModel)]="avail.startTime" class="form-control bg-white border-gray-200">
+                  </div>
+                  <div class="flex-1 min-w-[120px]">
+                    <label class="text-[10px] font-bold text-primary uppercase tracking-[0.2em] block mb-2">End
+                      Time</label>
+                    <input type="time" [(ngModel)]="avail.endTime" class="form-control bg-white border-gray-200">
+                  </div>
+                  <div class="flex-1 min-w-[120px]">
+                    <label class="text-[10px] font-bold text-primary uppercase tracking-[0.2em] block mb-2">Duration
+                      (Min)</label>
+                    <input type="number" [(ngModel)]="avail.slotDuration" class="form-control bg-white border-gray-200">
+                  </div>
+                  <button class="btn btn-icon text-danger hover:bg-danger/10 p-3 rounded-xl self-end mb-1"
+                    (click)="removeAvailability(i)">🗑️</button>
+                </div>
+              </div>
+              <div *ngIf="!hasAvailability(selectedDay)"
+                class="text-center py-20 bg-gray-50/30 border-dashed border-2 border-gray-200 rounded-3xl">
+                <p class="text-muted font-medium">No active slots scheduled for {{ selectedDay | titlecase }}.</p>
+                <button class="btn btn-link btn-sm text-primary mt-2" (click)="addAvailability(selectedDay)">Create the
+                  first one</button>
+              </div>
+            </div>
           </div>
         </div>
+
+        <!-- Tab: Patient Reviews -->
+        <div *ngIf="activeTab === 'reviews'" class="animate-fade-in">
+          <div class="flex justify-between items-center mb-8">
+            <h3 class="h4 text-main">Patient Feedback & Reviews</h3>
+            <span class="badge badge-primary font-bold text-lg px-4 py-2">
+              Overall: ⭐ {{ doctorProfile?.rating || 0 | number:'1.1-1' }}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div *ngFor="let review of doctorReviews"
+              class="p-8 rounded-3xl bg-white border border-gray-100 hover:border-primary/30 transition-all shadow-sm flex flex-col justify-between group">
+              <div>
+                <div class="flex justify-between items-start mb-4">
+                  <div
+                    class="flex items-center gap-1 text-sm bg-yellow-50 text-yellow-600 px-3 py-1 rounded-full font-bold">
+                    <span *ngFor="let star of [1,2,3,4,5]">
+                      <span [ngClass]="star <= review.rating ? 'opacity-100' : 'opacity-30 grayscale'">⭐</span>
+                    </span>
+                  </div>
+                  <span class="text-[10px] text-muted font-bold uppercase tracking-widest">{{ review.createdAt |
+                    date:'shortDate' }}</span>
+                </div>
+
+                <p class="text-main leading-relaxed italic mb-6">"{{ review.comment }}"</p>
+              </div>
+
+              <div class="pt-4 border-t border-gray-50 flex items-center gap-3">
+                <div
+                  class="w-10 h-10 rounded-full bg-primary-light text-primary flex items-center justify-center font-bold text-sm">
+                  {{ review.patient?.name.charAt(0) }}
+                </div>
+                <div>
+                  <span class="text-sm font-bold text-main block">{{ review.patient?.name }}</span>
+                  <span class="text-[10px] text-muted uppercase tracking-tighter">Verified Patient</span>
+                </div>
+              </div>
+            </div>
+
+            <div *ngIf="doctorReviews.length === 0"
+              class="col-span-full text-center py-20 text-muted border border-dashed rounded-3xl bg-gray-50/30">
+              <div class="text-6xl mb-6 opacity-20">⭐</div>
+              <p class="font-bold text-xl mb-2">No Reviews Yet</p>
+              <p class="text-sm">When patients rate their appointments, their feedback will appear here.</p>
+            </div>
+          </div>
+        </div>
+
       </div>
     </div>
-
   </div>
 </div>
 
-<!-- Prescription Modal -->
-<div *ngIf="selectedAppointment" class="modal-backdrop">
-  <div class="card modal-content animate-fade-in w-full max-w-lg">
-    <h3 class="h3 mb-2">Create Prescription</h3>
-    <p class="text-muted mb-6">for {{ selectedAppointment.patient?.name }} on {{ selectedAppointment.appointmentDate }}</p>
-    
-    <div class="form-group">
-      <label class="form-label">Diagnosis</label>
-      <input type="text" [(ngModel)]="prescriptionData.diagnosis" class="form-control" placeholder="E.g., Viral Fever">
+<!-- ── PRESCRIPTION MODAL ── -->
+<div *ngIf="selectedAppointment" class="modal-overlay">
+  <div class="modal-box">
+
+    <!-- Header -->
+    <div class="modal-header">
+      <div class="modal-header-inner">
+        <div class="modal-rx-icon">℞</div>
+        <div>
+          <h3 class="modal-title">Clinical Prescription</h3>
+          <p class="modal-patient-name">Patient: {{ selectedAppointment.patient?.name }}</p>
+        </div>
+      </div>
+      <button class="modal-close" (click)="selectedAppointment = null">&times;</button>
     </div>
-    
-    <div class="form-group">
-      <label class="form-label">Medicines</label>
-      <textarea [(ngModel)]="prescriptionData.medicines" class="form-control min-h-[100px]" placeholder="Paracetamol 500mg - 1x3 times a day..."></textarea>
+
+    <!-- Body -->
+    <div class="modal-body">
+
+      <!-- Primary Diagnosis -->
+      <div class="clinical-field">
+        <label class="clinical-label">Primary Diagnosis</label>
+        <div class="clinical-input-wrap">
+          <span class="clinical-input-icon">🩺</span>
+          <input type="text" [(ngModel)]="prescriptionData.diagnosis"
+                 class="clinical-input"
+                 placeholder="e.g., Seasonal Influenza or Acute Fever">
+        </div>
+      </div>
+
+      <!-- Medication Plan -->
+      <div class="clinical-field">
+        <div class="meds-header">
+          <span class="meds-label">Medication Plan</span>
+          <button class="add-med-btn" (click)="addMedicine()">
+            <span class="plus-icon">+</span> Add Medicine
+          </button>
+        </div>
+
+        <div class="meds-scroll">
+          <div *ngFor="let med of prescriptionData.medicinesArr; let i = index" class="med-row">
+
+            <button class="med-remove-btn"
+                    style="position:absolute;top:-0.6rem;right:-0.6rem;"
+                    *ngIf="prescriptionData.medicinesArr.length > 1"
+                    (click)="removeMedicine(i)">&times;</button>
+
+            <div class="med-name-wrap">
+              <input type="text" [(ngModel)]="med.name"
+                     class="med-name-input"
+                     placeholder="Medicine Name (e.g. Paracetamol 500mg)">
+            </div>
+
+            <div class="med-sub-grid">
+              <div class="med-field">
+                <label>Frequency <small style="font-weight:500;opacity:.6">(times/day)</small></label>
+                <input type="number" [(ngModel)]="med.frequency" class="med-input" min="1">
+              </div>
+              <div class="med-field">
+                <label>Duration</label>
+                <input type="number" [(ngModel)]="med.duration" class="med-input" min="1">
+              </div>
+              <div class="med-field">
+                <label>Unit</label>
+                <select [(ngModel)]="med.durationUnit" class="med-select">
+                  <option value="Days">Days</option>
+                  <option value="Weeks">Weeks</option>
+                  <option value="Months">Months</option>
+                </select>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- Special Advice -->
+      <div class="clinical-field" style="margin-bottom:0;">
+        <label class="clinical-label">Special Advice &amp; Notes</label>
+        <textarea [(ngModel)]="prescriptionData.notes"
+                  class="clinical-textarea"
+                  placeholder="e.g., Avoid cold water, bed rest for 3 days..."></textarea>
+      </div>
+
     </div>
-    
-    <div class="form-group mb-8">
-      <label class="form-label">Additional Notes (Optional)</label>
-      <textarea [(ngModel)]="prescriptionData.notes" class="form-control min-h-[80px]" placeholder="Rest for 3 days, drink lots of water..."></textarea>
+
+    <!-- Footer -->
+    <div class="modal-footer">
+      <button class="modal-discard-btn" (click)="selectedAppointment = null">Discard</button>
+      <button class="modal-submit-btn"
+              (click)="submitPrescription()"
+              [disabled]="!prescriptionData.diagnosis">
+        ✅ Finalize &amp; Issue Rx
+      </button>
     </div>
-    
-    <div class="flex gap-4">
-      <button class="btn btn-outline flex-1" (click)="selectedAppointment = null">Cancel</button>
-      <button class="btn btn-primary flex-1" (click)="submitPrescription()" [disabled]="!prescriptionData.diagnosis || !prescriptionData.medicines">Submit & Complete</button>
-    </div>
+
   </div>
 </div>

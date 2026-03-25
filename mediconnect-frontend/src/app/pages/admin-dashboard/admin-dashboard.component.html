@@ -4,19 +4,15 @@
     <div class="flex justify-between items-center mb-8">
       <div>
         <h2 class="h2">Admin Dashboard</h2>
-        <p class="text-muted">System Overview & Management</p>
-      </div>
+        </div>
       
       <div class="tabs flex gap-4">
         <button class="btn" [ngClass]="activeTab === 'overview' ? 'btn-primary' : 'btn-outline'" (click)="activeTab = 'overview'">Overview</button>
-        <button class="btn" [ngClass]="activeTab === 'verification' ? 'btn-primary' : 'btn-outline'" (click)="activeTab = 'verification'">Doctor Verification</button>
+        <button class="btn" [ngClass]="activeTab === 'verification' ? 'btn-primary' : 'btn-outline'" (click)="activeTab = 'verification'">Verification <span class="badge" *ngIf="pendingDoctors.length">{{pendingDoctors.length}}</span></button>
         <button class="btn" [ngClass]="activeTab === 'doctors' ? 'btn-primary' : 'btn-outline'" (click)="activeTab = 'doctors'">Manage Doctors</button>
-        <button class="btn" [ngClass]="activeTab === 'patients' ? 'btn-primary' : 'btn-outline'" (click)="activeTab = 'patients'">Patients</button>
+        <button class="btn" [ngClass]="activeTab === 'patients' ? 'btn-primary' : 'btn-outline'" (click)="activeTab = 'patients'">Manage Patients</button>
+        <button class="btn" [ngClass]="activeTab === 'appointments' ? 'btn-primary' : 'btn-outline'" (click)="activeTab = 'appointments'">Appointments</button>
       </div>
-    </div>
-
-    <div *ngIf="message" class="mb-6 p-4 rounded-md" [ngClass]="isError ? 'bg-danger text-white' : 'bg-success text-white'">
-      {{ message }}
     </div>
 
     <!-- Overview Tab -->
@@ -145,6 +141,7 @@
               <th>Email</th>
               <th>Mobile</th>
               <th>Status</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -157,13 +154,64 @@
                   {{ patient.user?.active ? 'Active' : 'Inactive' }}
                 </span>
               </td>
+              <td>
+                <button class="btn btn-outline text-danger btn-sm" (click)="deletePatient(patient.id)">Delete</button>
+              </td>
             </tr>
             <tr *ngIf="allPatients.length === 0">
-              <td colspan="4" class="text-center py-8 text-muted">No patients found.</td>
+              <td colspan="5" class="text-center py-8 text-muted">No patients found.</td>
             </tr>
           </tbody>
         </table>
       </div>
+    </div>
+
+    <!-- Appointments Tab -->
+    <div *ngIf="activeTab === 'appointments'" class="animate-fade-in card">
+      <div class="flex justify-between items-center mb-6">
+        <h3 class="h4">All System Appointments</h3>
+        <span class="text-muted text-sm">Total: {{ allAppointments.length }}</span>
+      </div>
+
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Patient</th>
+            <th>Doctor</th>
+            <th>Date & Time</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let appt of allAppointments">
+            <td>#{{ appt.id }}</td>
+            <td>
+              <div class="font-medium">{{ appt.patient?.name }}</div>
+              <div class="text-xs text-muted">{{ appt.patient?.user?.email }}</div>
+            </td>
+            <td>
+              <div class="font-medium">Dr. {{ appt.doctor?.name }}</div>
+              <div class="text-xs text-muted">{{ appt.doctor?.specialization }}</div>
+            </td>
+            <td>
+              <div>{{ appt.appointmentDate | date:'mediumDate' }}</div>
+              <div class="text-xs text-muted">{{ appt.timeSlot }}</div>
+            </td>
+            <td>
+              <span class="badge" [ngClass]="{
+                'badge-success': appt.status === 'CONFIRMED',
+                'badge-warning': appt.status === 'PENDING',
+                'badge-primary': appt.status === 'COMPLETED',
+                'badge-danger': appt.status === 'CANCELLED'
+              }">{{ appt.status }}</span>
+            </td>
+          </tr>
+          <tr *ngIf="allAppointments.length === 0">
+            <td colspan="5" class="text-center py-8 text-muted">No appointments found.</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
 
   </div>

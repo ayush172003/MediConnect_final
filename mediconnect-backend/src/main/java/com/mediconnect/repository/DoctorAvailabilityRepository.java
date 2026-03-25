@@ -9,5 +9,5 @@ import java.util.List;
 @Repository
 public interface DoctorAvailabilityRepository extends JpaRepository<DoctorAvailability, Long> {
     List<DoctorAvailability> findByDoctorId(Long doctorId);
-    List<DoctorAvailability> findByDoctorIdAndDayOfWeek(Long doctorId, DoctorAvailability.DayOfWeek dayOfWeek);
+    List<DoctorAvailability> findByDoctorIdAndDayOfWeek(Long doctorId, com.mediconnect.entity.DayOfWeek dayOfWeek);
 }

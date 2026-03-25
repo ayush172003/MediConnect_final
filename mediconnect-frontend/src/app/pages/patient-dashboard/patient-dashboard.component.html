@@ -11,11 +11,8 @@
         <button class="btn" [ngClass]="activeTab === 'search' ? 'btn-primary' : 'btn-outline'" (click)="activeTab = 'search'">Search Doctors</button>
         <button class="btn" [ngClass]="activeTab === 'appointments' ? 'btn-primary' : 'btn-outline'" (click)="activeTab = 'appointments'">My Appointments</button>
         <button class="btn" [ngClass]="activeTab === 'history' ? 'btn-primary' : 'btn-outline'" (click)="activeTab = 'history'">Medical History</button>
+        <button class="btn" [ngClass]="activeTab === 'profile' ? 'btn-primary' : 'btn-outline'" (click)="activeTab = 'profile'">My Profile</button>
       </div>
-    </div>
-
-    <div *ngIf="message" class="mb-6 p-4 rounded-md" [ngClass]="isError ? 'bg-danger text-white' : 'bg-success text-white'">
-      {{ message }}
     </div>
 
     <!-- Search Tab -->
@@ -59,13 +56,21 @@
           </div>
           
           <!-- Next 7 Days Selector -->
-          <div class="flex gap-2 overflow-x-auto pb-4 mb-6 slot-days-container">
-            <button *ngFor="let day of next7Days" 
-                    class="btn btn-sm flex-shrink-0 min-w-[100px] flex flex-col gap-1 py-3"
-                    [ngClass]="bookingDate === day.date ? 'btn-primary' : 'btn-outline'"
-                    (click)="bookingDate = day.date; loadAvailableSlots()">
-              <span class="text-[10px] uppercase tracking-wider opacity-80">{{ day.label.split(',')[0] }}</span>
-              <span class="font-bold">{{ day.label.split(',')[1] || day.label }}</span>
+          <div class="flex items-center gap-2 mb-8 bg-gray-50/50 p-3 rounded-2xl border border-gray-100">
+            <button class="nav-btn" (click)="prevDays()" [disabled]="startDateOffset === 0" title="Previous Week">
+              <span class="text-xs">◀</span>
+            </button>
+            <div class="flex gap-2 overflow-x-auto pb-1 slot-days-container flex-1 min-w-0 scrollbar-hide">
+              <button *ngFor="let day of next7Days" 
+                      class="flex-shrink-0 cursor-pointer px-5 py-3 rounded-2xl text-center transition-all border min-w-[100px]"
+                      [ngClass]="bookingDate === day.date ? 'bg-primary text-white border-primary shadow-premium scale-105' : 'bg-white border-gray-200 text-muted hover:border-primary/30'"
+                      (click)="bookingDate = day.date; loadAvailableSlots()">
+                <div class="text-[10px] font-bold uppercase tracking-widest opacity-70 mb-1">{{ day.label.split(',')[0] }}</div>
+                <div class="text-sm font-extrabold">{{ day.label.split(',')[1] || day.label }}</div>
+              </button>
+            </div>
+            <button class="nav-btn" (click)="nextDays()" title="Next Week">
+              <span class="text-xs">▶</span>
             </button>
           </div>
           
@@ -129,7 +134,17 @@
           
           <div class="border-t pt-4 flex justify-between items-center mt-auto">
             <span class="text-xs text-muted">ID: #{{ appt.id }}</span>
-            <button *ngIf="appt.status === 'CONFIRMED' || appt.status === 'PENDING'" class="text-danger text-sm font-semibold hover:underline">Cancel Booking</button>
+            <div class="flex gap-2">
+              <button *ngIf="appt.status === 'COMPLETED'" 
+                      class="btn btn-primary btn-sm" 
+                      (click)="openRatingModal(appt)">
+                 Rate Doctor ⭐
+              </button>
+              <button *ngIf="appt.status === 'CONFIRMED' || appt.status === 'PENDING'" 
+                      class="text-danger text-sm font-semibold hover:underline">
+                 Cancel Booking
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -204,8 +219,8 @@
                         
                         <!-- Details for Prescriptions -->
                         <div *ngIf="item.type === 'PRESCRIPTION'" class="space-y-2 mt-2 bg-white/50 p-3 rounded-md border border-dashed border-secondary-light">
-                          <p class="text-sm text-main"><strong>Medicines:</strong> {{ item.medicines }}</p>
-                          <p *ngIf="item.notes" class="text-sm text-muted"><strong>Notes:</strong> {{ item.notes }}</p>
+                          <p class="text-sm text-main"><strong>Diagnosis:</strong> {{ item.data.diagnosis }}</p>
+                          <button class="btn btn-primary btn-sm mt-2" (click)="openPrescriptionPrint(item.data.id)">View Official Prescription (PDF)</button>
                         </div>
                       </div>
                     </div>
@@ -229,5 +244,73 @@
         </div>
       </div>
     </div>
+
+    <!-- Profile Tab -->
+    <div *ngIf="activeTab === 'profile' && currentPatient" class="animate-fade-in max-w-2xl mx-auto">
+      <div class="card p-8">
+        <h3 class="h3 mb-6">Update Profile</h3>
+        <form (ngSubmit)="updateProfile()" #profileForm="ngForm">
+          <div class="mb-6">
+            <label class="form-label">Full Name</label>
+            <input type="text" [(ngModel)]="currentPatient.name" name="name" class="form-control" required pattern="^[a-zA-Z ]*$">
+            <p class="text-[10px] text-muted mt-1 font-medium italic">Only characters and spaces allowed.</p>
+          </div>
+          <div class="mb-6">
+            <label class="form-label">Mobile Number</label>
+            <input type="text" [(ngModel)]="currentPatient.mobile" name="mobile" class="form-control" required pattern="^[0-9]{10}$">
+            <p class="text-[10px] text-muted mt-1 font-medium italic">Enter 10-digit mobile number.</p>
+          </div>
+          <div class="mb-8">
+            <label class="form-label opacity-60">Email Address (Read-only)</label>
+            <input type="email" [value]="currentUser.email" class="form-control bg-light cursor-not-allowed" readonly>
+          </div>
+          <button type="submit" class="btn btn-primary w-full py-4 shadow-lg shadow-primary/20" [disabled]="profileForm.invalid">Update My Details</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Prescription View Component -->
+    <app-prescription-view *ngIf="selectedPrescription" 
+                           [prescription]="selectedPrescription" 
+                           (close)="selectedPrescription = null">
+    </app-prescription-view>
+
+    <!-- Rate Doctor Modal -->
+    <div *ngIf="ratingAppointment" class="modal-backdrop" (click)="ratingAppointment = null">
+      <div class="card modal-content animate-fade-in w-full max-w-md" (click)="$event.stopPropagation()">
+        <div class="text-center mb-6">
+          <div class="w-20 h-20 bg-primary-light text-primary flex items-center justify-center text-4xl rounded-full mx-auto mb-4">⭐</div>
+          <h3 class="h3 mb-2">Rate Your Experience</h3>
+          <p class="text-muted">How was your visit with <br/><strong>Dr. {{ ratingAppointment.doctor?.name }}</strong>?</p>
+        </div>
+        
+        <div class="flex justify-center gap-3 mb-8">
+          <button *ngFor="let star of [1,2,3,4,5]" 
+                  (click)="reviewData.rating = star"
+                  class="text-4xl transition-all hover:scale-125 focus:outline-none"
+                  [class.grayscale]="reviewData.rating < star"
+                  [title]="star + ' Stars'">
+            ⭐
+          </button>
+        </div>
+
+        <div class="form-group mb-8">
+          <label class="form-label">Care to share more? (Optional)</label>
+          <textarea [(ngModel)]="reviewData.comment" 
+                    class="form-control min-h-[100px]" 
+                    placeholder="Tell us about the consultation, wait time, etc..."></textarea>
+        </div>
+
+        <div class="flex gap-4">
+          <button class="btn btn-outline flex-1" (click)="ratingAppointment = null">Cancel</button>
+          <button class="btn btn-primary flex-1" 
+                  (click)="submitReview()" 
+                  [disabled]="!reviewData.rating">
+            Submit My Review
+          </button>
+        </div>
+      </div>
+    </div>
+
   </div>
 </div>

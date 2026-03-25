@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { NotificationService } from '../../core/services/notification.service';
 
 @Component({
   selector: 'app-login',
@@ -12,14 +13,14 @@ export class LoginComponent implements OnInit {
   loginForm!: FormGroup;
   submitted = false;
   isLoading = false;
-  errorMessage = '';
   selectedRole: 'PATIENT' | 'DOCTOR' | 'ADMIN' = 'PATIENT';
 
   constructor(
     private fb: FormBuilder,
     private authService: AuthService,
     private router: Router,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private notificationService: NotificationService
   ) {}
 
   ngOnInit(): void {
@@ -28,14 +29,13 @@ export class LoginComponent implements OnInit {
       this.selectedRole = roleParam.toUpperCase() as any;
     }
     
-    // Always reset form on init to avoid sticky credentials
     this.loginForm = this.fb.group({
       email: ['', [Validators.required, Validators.email]],
       password: ['', Validators.required]
     });
 
     if (this.authService.currentUserValue) {
-      this.redirectUser(this.authService.currentUserValue.role);
+      this.redirectUser(this.authService.currentUserValue.roleName || this.authService.currentUserValue.role);
     }
   }
 
@@ -43,33 +43,41 @@ export class LoginComponent implements OnInit {
 
   onSubmit(): void {
     this.submitted = true;
-    this.errorMessage = '';
 
     if (this.loginForm.invalid) {
       return;
     }
 
     this.isLoading = true;
-    this.authService.login(this.loginForm.value).subscribe({
+    const loginData = {
+      ...this.loginForm.value,
+      role: `ROLE_${this.selectedRole}`
+    };
+
+    this.authService.login(loginData).subscribe({
       next: (res) => {
-        this.redirectUser(res.role);
+        this.notificationService.showSuccess('Login Successful!');
+        this.redirectUser(res.role || res.roleName);
       },
       error: (err) => {
         this.isLoading = false;
-        // The global exception handler from backend wraps errors
+        let msg = 'Invalid email or password';
         if (err.error && err.error.error) {
-           this.errorMessage = err.error.error;
-        } else {
-           this.errorMessage = 'Invalid email or password';
+           msg = err.error.error;
         }
+        this.notificationService.showError(msg);
       }
     });
   }
 
   private redirectUser(role: string) {
-    if (role === 'ROLE_PATIENT') this.router.navigate(['/patient-dashboard']);
-    else if (role === 'ROLE_DOCTOR') this.router.navigate(['/doctor-dashboard']);
-    else if (role === 'ROLE_ADMIN') this.router.navigate(['/admin-dashboard']);
+    if (!role) {
+      this.router.navigate(['/']);
+      return;
+    }
+    if (role.includes('PATIENT')) this.router.navigate(['/patient-dashboard']);
+    else if (role.includes('DOCTOR')) this.router.navigate(['/doctor-dashboard']);
+    else if (role.includes('ADMIN')) this.router.navigate(['/admin-dashboard']);
     else this.router.navigate(['/']);
   }
 }

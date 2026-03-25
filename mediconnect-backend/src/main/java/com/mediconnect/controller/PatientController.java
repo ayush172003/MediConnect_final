@@ -1,6 +1,7 @@
 package com.mediconnect.controller;
 
 import com.mediconnect.dto.AppointmentRequest;
+import com.mediconnect.dto.PrescriptionResponse;
 import com.mediconnect.entity.Appointment;
 import com.mediconnect.entity.Doctor;
 import com.mediconnect.entity.MedicalFile;
@@ -74,5 +75,15 @@ public class PatientController {
     @GetMapping("/medical-files")
     public ResponseEntity<List<MedicalFile>> getMyMedicalFiles(Authentication auth) {
         return ResponseEntity.ok(patientService.getMyMedicalFiles(auth.getName()));
+    }
+
+    @PutMapping("/profile")
+    public ResponseEntity<Patient> updateProfile(java.security.Principal principal, @RequestBody Patient updateRequest) {
+        return ResponseEntity.ok(patientService.updateProfile(principal.getName(), updateRequest));
+    }
+
+    @GetMapping("/prescriptions/{id}")
+    public ResponseEntity<PrescriptionResponse> getPrescription(@PathVariable(name = "id") Long id) {
+        return ResponseEntity.ok(patientService.getPrescription(id));
     }
 }

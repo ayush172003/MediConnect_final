@@ -31,6 +31,7 @@ public class PatientService {
     private final MedicalRecordRepository medicalRecordRepository;
     private final MedicalFileRepository medicalFileRepository;
     private final DoctorAvailabilityRepository availabilityRepository;
+    private final PrescriptionRepository prescriptionRepository;
 
     @Value("${file.upload-dir}")
     private String uploadDir;
@@ -74,7 +75,7 @@ public class PatientService {
 
         // Check Doctor Availability
         String dayOfWeekStr = request.getAppointmentDate().getDayOfWeek().name();
-        DoctorAvailability.DayOfWeek dayOfWeek = DoctorAvailability.DayOfWeek.valueOf(dayOfWeekStr);
+        com.mediconnect.entity.DayOfWeek dayOfWeek = com.mediconnect.entity.DayOfWeek.valueOf(dayOfWeekStr);
         List<DoctorAvailability> availabilities = availabilityRepository.findByDoctorIdAndDayOfWeek(doctor.getId(), dayOfWeek);
 
         if (availabilities.isEmpty()) {
@@ -145,5 +146,33 @@ public class PatientService {
     public List<MedicalFile> getMyMedicalFiles(String email) {
         Patient patient = getPatientProfile(email);
         return medicalFileRepository.findByPatientIdOrderByUploadedAtDesc(patient.getId());
+    }
+
+    @Transactional
+    public Patient updateProfile(String email, Patient updateRequest) {
+        Patient patient = patientRepository.findByUserEmail(email)
+                .orElseThrow(() -> new IllegalArgumentException("Patient not found"));
+
+        if (updateRequest.getName() != null) patient.setName(updateRequest.getName());
+        if (updateRequest.getMobile() != null) patient.setMobile(updateRequest.getMobile());
+        
+        return patientRepository.save(patient);
+    }
+
+    public PrescriptionResponse getPrescription(Long id) {
+        Prescription p = prescriptionRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Prescription not found"));
+
+        return PrescriptionResponse.builder()
+                .id(p.getId())
+                .doctorName(p.getAppointment().getDoctor().getName())
+                .doctorSpecialization(p.getAppointment().getDoctor().getSpecialization())
+                .doctorId(p.getAppointment().getDoctor().getId())
+                .patientName(p.getAppointment().getPatient().getName())
+                .date(p.getCreatedAt())
+                .diagnosis(p.getDiagnosis())
+                .medicines(p.getMedicines())
+                .notes(p.getNotes())
+                .build();
     }
 }

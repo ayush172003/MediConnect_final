@@ -24,9 +24,14 @@ public class AdminService {
     private final UserRepository userRepository;
 
     public AdminDashboardStats getDashboardStats() {
+        // Only count active doctors as requested
+        long activeDoctorCount = doctorRepository.findAll().stream()
+                .filter(d -> d.getUser() != null && d.getUser().isActive())
+                .count();
+
         return AdminDashboardStats.builder()
                 .totalPatients(patientRepository.count())
-                .totalDoctors(doctorRepository.count())
+                .totalDoctors(activeDoctorCount)
                 .totalAppointments(appointmentRepository.count())
                 .build();
     }
@@ -41,6 +46,20 @@ public class AdminService {
 
     public List<Patient> getAllPatients() {
         return patientRepository.findAll();
+    }
+
+    public List<com.mediconnect.entity.Appointment> getAllAppointments() {
+        return appointmentRepository.findAll();
+    }
+
+    @Transactional
+    public void deletePatient(Long patientId) {
+        Patient patient = patientRepository.findById(patientId)
+                .orElseThrow(() -> new IllegalArgumentException("Patient not found"));
+        
+        // Deleting the patient will automatically delete the associated User,
+        // Appointments, Medical Records, Medical Files, and Reviews due to CascadeType.ALL.
+        patientRepository.delete(patient);
     }
 
     @Transactional

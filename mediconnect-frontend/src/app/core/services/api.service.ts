@@ -30,4 +30,16 @@ export class ApiService {
   delete<T>(path: string): Observable<T> {
     return this.http.delete<T>(`${this.apiUrl}${path}`);
   }
+
+  submitReview(doctorId: number, review: any): Observable<any> {
+    return this.post(`/reviews/doctor/${doctorId}`, review);
+  }
+
+  getDoctorReviews(doctorId: number): Observable<any[]> {
+    return this.get(`/reviews/doctor/${doctorId}`);
+  }
+
+  getMyReviews(): Observable<any[]> {
+    return this.get(`/reviews/me`);
+  }
 }

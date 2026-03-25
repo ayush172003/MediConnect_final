@@ -1,5 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { ApiService } from '../../core/services/api.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-patient-dashboard',
@@ -7,9 +9,11 @@ import { ApiService } from '../../core/services/api.service';
   styleUrls: ['./patient-dashboard.component.css']
 })
 export class PatientDashboardComponent implements OnInit {
-  activeTab = 'search';
+  activeTab: 'search' | 'appointments' | 'history' | 'profile' = 'search';
   
-  // Search
+  currentUser: any;
+  currentPatient: any = null;
+  selectedPrescription: any = null;
   searchQuery = '';
   doctors: any[] = [];
   
@@ -21,6 +25,7 @@ export class PatientDashboardComponent implements OnInit {
   
   availableSlots: string[] = [];
   next7Days: any[] = [];
+  startDateOffset = 0;
   isLoadingSlots = false;
 
   // Data
@@ -32,14 +37,23 @@ export class PatientDashboardComponent implements OnInit {
   // File Upload
   selectedFile: File | null = null;
   isUploading = false;
+  
+  // Rating
+  ratingAppointment: any = null;
+  reviewData = {
+    rating: 0,
+    comment: ''
+  };
 
-  // UI State
-  message = '';
-  isError = false;
-
-  constructor(private apiService: ApiService) {}
+  constructor(
+    private apiService: ApiService,
+    private notificationService: NotificationService,
+    private authService: AuthService
+  ) {}
 
   ngOnInit(): void {
+    this.currentUser = this.authService.currentUserValue;
+    this.fetchPatientProfile();
     this.searchDoctors();
     this.fetchAppointments();
     this.fetchMedicalHistory();
@@ -47,23 +61,50 @@ export class PatientDashboardComponent implements OnInit {
     this.generateNext7Days();
   }
 
+  fetchPatientProfile() {
+    this.apiService.get<any>('/patient/profile').subscribe(res => {
+      this.currentPatient = res;
+    });
+  }
+
+  updateProfile() {
+    this.apiService.put('/patient/profile', this.currentPatient).subscribe({
+      next: (res) => {
+        this.currentPatient = res;
+        this.notificationService.showSuccess('Profile updated successfully!');
+      },
+      error: () => this.notificationService.showError('Failed to update profile')
+    });
+  }
+
   generateNext7Days() {
     const days = [];
     for (let i = 0; i < 7; i++) {
       const d = new Date();
-      d.setDate(d.getDate() + i);
+      d.setDate(d.getDate() + this.startDateOffset + i);
       days.push({
         date: d.toISOString().split('T')[0],
-        label: i === 0 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+        label: (this.startDateOffset === 0 && i === 0) ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
       });
     }
     this.next7Days = days;
   }
 
+  nextDays() {
+    this.startDateOffset += 7;
+    this.generateNext7Days();
+  }
+
+  prevDays() {
+    if (this.startDateOffset >= 7) {
+      this.startDateOffset -= 7;
+      this.generateNext7Days();
+    }
+  }
+
   showMessage(msg: string, error = false) {
-    this.message = msg;
-    this.isError = error;
-    setTimeout(() => this.message = '', 5000);
+    if (error) this.notificationService.showError(msg);
+    else this.notificationService.showSuccess(msg);
   }
 
   // --- Search Tab ---
@@ -129,6 +170,33 @@ export class PatientDashboardComponent implements OnInit {
     });
   }
 
+  // --- Rating ---
+  openRatingModal(appt: any) {
+    this.ratingAppointment = appt;
+    this.reviewData = { rating: 0, comment: '' };
+  }
+
+  submitReview() {
+    if (!this.ratingAppointment || !this.currentPatient) return;
+    
+    const payload = {
+      comment: this.reviewData.comment,
+      rating: this.reviewData.rating
+    };
+
+    this.apiService.submitReview(this.ratingAppointment.doctor.id, payload).subscribe({
+      next: () => {
+        this.notificationService.showSuccess('Review submitted successfully!');
+        this.ratingAppointment = null;
+        this.fetchAppointments();
+      },
+      error: (err) => {
+        console.error('Review submission failed', err);
+        this.notificationService.showError('Failed to submit review');
+      }
+    });
+  }
+
   // --- History & Files Logic ---
   fetchMedicalHistory() {
     this.apiService.get<any[]>('/patient/medical-history').subscribe({
@@ -153,6 +221,10 @@ export class PatientDashboardComponent implements OnInit {
   viewFile(fileId: number) {
     const url = `${this.apiService.apiUrl}/files/view/${fileId}`;
     window.open(url, '_blank');
+  }
+
+  openPrescriptionPrint(id: number) {
+    window.open(`/prescription/${id}`, '_blank');
   }
 
   private formatDateForGroup(dateInput: any): string {
@@ -206,6 +278,11 @@ export class PatientDashboardComponent implements OnInit {
     // Process Medical Files
     if (this.medicalFiles && Array.isArray(this.medicalFiles)) {
       this.medicalFiles.forEach((file: any) => {
+        // Skip redundant prescription text files (they start with 'Prescription_' and end in '.txt')
+        if (file.originalName && file.originalName.startsWith('Prescription_') && file.originalName.endsWith('.txt')) {
+          return;
+        }
+
         // If doctor exists, group under that doctor. Otherwise (my uploads), we show them separately in template
         if (file.doctor) {
           const doc = file.doctor;

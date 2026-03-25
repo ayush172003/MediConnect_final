@@ -8,6 +8,7 @@ import { PatientDashboardComponent } from './pages/patient-dashboard/patient-das
 import { DoctorDashboardComponent } from './pages/doctor-dashboard/doctor-dashboard.component';
 import { AdminDashboardComponent } from './pages/admin-dashboard/admin-dashboard.component';
 import { AuthGuard } from './core/guards/auth.guard';
+import { PrescriptionPrintComponent } from './pages/prescription-print/prescription-print.component';
 
 import { HelpComponent } from './pages/help/help.component';
 
@@ -20,6 +21,7 @@ const routes: Routes = [
   { path: 'patient-dashboard', component: PatientDashboardComponent, canActivate: [AuthGuard], data: { role: 'ROLE_PATIENT' } },
   { path: 'doctor-dashboard', component: DoctorDashboardComponent, canActivate: [AuthGuard], data: { role: 'ROLE_DOCTOR' } },
   { path: 'admin-dashboard', component: AdminDashboardComponent, canActivate: [AuthGuard], data: { role: 'ROLE_ADMIN' } },
+  { path: 'prescription/:id', component: PrescriptionPrintComponent, canActivate: [AuthGuard], data: { role: 'ROLE_PATIENT' } },
   { path: '**', redirectTo: '' }
 ];
 

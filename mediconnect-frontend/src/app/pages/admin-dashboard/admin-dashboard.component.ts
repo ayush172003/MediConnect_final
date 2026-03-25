@@ -1,5 +1,6 @@
 import { Component, OnInit, AfterViewChecked } from '@angular/core';
 import { ApiService } from '../../core/services/api.service';
+import { NotificationService } from '../../core/services/notification.service';
 import Chart from 'chart.js/auto';
 
 @Component({
@@ -14,14 +15,15 @@ export class AdminDashboardComponent implements OnInit, AfterViewChecked {
   pendingDoctors: any[] = [];
   allDoctors: any[] = [];
   allPatients: any[] = [];
-  
-  message = '';
-  isError = false;
+  allAppointments: any[] = [];
   
   chartRendered = false;
   chartInstance: any;
 
-  constructor(private apiService: ApiService) {}
+  constructor(
+    private apiService: ApiService,
+    private notificationService: NotificationService
+  ) {}
 
   ngOnInit(): void {
     this.fetchData();
@@ -40,39 +42,47 @@ export class AdminDashboardComponent implements OnInit, AfterViewChecked {
     }
   }
 
-  showMessage(msg: string, error = false) {
-    this.message = msg;
-    this.isError = error;
-    setTimeout(() => this.message = '', 5000);
-  }
 
   fetchData() {
     this.apiService.get<any>('/admin/stats').subscribe(res => {
       this.stats = res;
-      this.chartRendered = false; // Trigger re-render of chart with new data
+      this.chartRendered = false; 
     });
     this.apiService.get<any[]>('/admin/doctors/pending').subscribe(res => this.pendingDoctors = res);
     this.apiService.get<any[]>('/admin/doctors').subscribe(res => this.allDoctors = res);
     this.apiService.get<any[]>('/admin/patients').subscribe(res => this.allPatients = res);
+    this.apiService.get<any[]>('/admin/appointments').subscribe(res => this.allAppointments = res);
+  }
+
+  deletePatient(id: number) {
+    if (confirm('Are you sure you want to delete this patient? This will also delete their account.')) {
+      this.apiService.delete(`/admin/patients/${id}`).subscribe({
+        next: () => {
+          this.notificationService.showSuccess('Patient deleted successfully');
+          this.fetchData();
+        },
+        error: () => this.notificationService.showError('Failed to delete patient')
+      });
+    }
   }
 
   verifyDoctor(id: number, verify: boolean) {
     this.apiService.post(`/admin/doctors/${id}/verify?verify=${verify}`, {}).subscribe({
       next: () => {
-        this.showMessage(`Doctor ${verify ? 'verified' : 'rejected'} successfully.`);
+        this.notificationService.showSuccess(`Doctor ${verify ? 'verified' : 'rejected'} successfully.`);
         this.fetchData();
       },
-      error: () => this.showMessage('Action failed', true)
+      error: () => this.notificationService.showError('Action failed')
     });
   }
 
   toggleDoctorStatus(id: number) {
     this.apiService.post(`/admin/doctors/${id}/toggle-status`, {}).subscribe({
       next: () => {
-        this.showMessage('Status toggled successfully.');
+        this.notificationService.showSuccess('Status toggled successfully.');
         this.fetchData();
       },
-      error: () => this.showMessage('Action failed', true)
+      error: () => this.notificationService.showError('Action failed')
     });
   }
 

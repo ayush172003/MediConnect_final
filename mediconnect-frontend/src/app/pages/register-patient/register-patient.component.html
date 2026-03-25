@@ -5,27 +5,25 @@
       <p class="text-muted">Create an account to search doctors and book appointments.</p>
     </div>
 
-    <div *ngIf="errorMessage" class="error-alert mb-6 p-4 rounded-md">
-      {{ errorMessage }}
-    </div>
-
     <form [formGroup]="registerForm" (ngSubmit)="onSubmit()">
       
       <div class="form-group">
         <label class="form-label" for="name">Full Name</label>
         <input id="name" type="text" formControlName="name" class="form-control" 
-               [ngClass]="{'border-danger': submitted && f['name'].errors}" placeholder="John Doe">
-        <div *ngIf="submitted && f['name'].errors" class="form-error">
+               [ngClass]="{'is-invalid': (f['name'].touched || submitted) && f['name'].errors}" placeholder="John Doe">
+        <small class="text-muted">Only characters and spaces allowed.</small>
+        <div *ngIf="(f['name'].touched || submitted) && f['name'].errors" class="form-error">
           <div *ngIf="f['name'].errors['required']">Name is required</div>
+          <div *ngIf="f['name'].errors['pattern']">Only characters allowed</div>
         </div>
       </div>
 
       <div class="form-group">
         <label class="form-label" for="email">Email Address</label>
         <input id="email" type="email" formControlName="email" class="form-control" 
-               [ngClass]="{'border-danger': submitted && f['email'].errors}" placeholder="you@example.com" 
+               [ngClass]="{'is-invalid': (f['email'].touched || submitted) && f['email'].errors}" placeholder="you@example.com" 
                autocomplete="new-email" readonly onfocus="this.removeAttribute('readonly');">
-        <div *ngIf="submitted && f['email'].errors" class="form-error">
+        <div *ngIf="(f['email'].touched || submitted) && f['email'].errors" class="form-error">
           <div *ngIf="f['email'].errors['required']">Email is required</div>
           <div *ngIf="f['email'].errors['email']">Enter a valid email address</div>
         </div>
@@ -34,8 +32,9 @@
       <div class="form-group">
         <label class="form-label" for="mobile">Mobile Number</label>
         <input id="mobile" type="text" formControlName="mobile" class="form-control" 
-               [ngClass]="{'border-danger': submitted && f['mobile'].errors}" placeholder="10-digit mobile number">
-        <div *ngIf="submitted && f['mobile'].errors" class="form-error">
+               [ngClass]="{'is-invalid': (f['mobile'].touched || submitted) && f['mobile'].errors}" placeholder="10-digit mobile number">
+        <small class="text-muted">Must be exactly 10 digits.</small>
+        <div *ngIf="(f['mobile'].touched || submitted) && f['mobile'].errors" class="form-error">
           <div *ngIf="f['mobile'].errors['required']">Mobile number is required</div>
           <div *ngIf="f['mobile'].errors['pattern']">Must be exactly 10 digits</div>
         </div>
@@ -44,17 +43,18 @@
       <div class="form-group mb-6">
         <label class="form-label" for="password">Password</label>
         <input id="password" type="password" formControlName="password" class="form-control"
-               [ngClass]="{'border-danger': submitted && f['password'].errors}" placeholder="••••••••" 
+               [ngClass]="{'is-invalid': (f['password'].touched || submitted) && f['password'].errors}" placeholder="••••••••" 
                autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');">
-        <div *ngIf="submitted && f['password'].errors" class="form-error">
+        <small class="text-muted">At least 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special char.</small>
+        <div *ngIf="(f['password'].touched || submitted) && f['password'].errors" class="form-error">
           <div *ngIf="f['password'].errors['required']">Password is required</div>
           <div *ngIf="f['password'].errors['pattern']">
-            Must be at least 8 characters long, contain at least one uppercase letter, one lowercase letter, one number, and one special character
+            Does not meet strength requirements.
           </div>
         </div>
       </div>
 
-      <button type="submit" class="btn btn-primary w-full" [disabled]="isLoading">
+      <button type="submit" class="btn btn-primary w-full" [disabled]="registerForm.invalid || isLoading">
         <span *ngIf="isLoading">Registering...</span>
         <span *ngIf="!isLoading">Register as Patient</span>
       </button>

@@ -7,14 +7,25 @@ This guide will help you set up and run the Mediconnect Healthcare System on any
 ## 📋 Prerequisites
 
 Before you begin, ensure you have the following installed on your system:
-1. **Java JDK 17 or 21**
-2. **Node.js & npm** (Latest LTS)
-3. **MySQL Server**
-4. **Angular CLI** (`npm install -g @angular/cli`)
+1. **Git**
+2. **Java JDK 17 or 21**
+3. **Node.js & npm** (Latest LTS)
+4. **MySQL Server**
+5. **Angular CLI** (`npm install -g @angular/cli`)
 
 ---
 
-## 🗄️ Step 1: Database Setup
+## 📥 Step 1: Clone the Repository
+
+Open your terminal and clone the source code:
+```cmd
+git clone https://github.com/ayush172003/MediConnectProjectTcs.git
+cd MediConnectProjectTcs
+```
+
+---
+
+## 🗄️ Step 2: Database Setup
 
 1. Open your MySQL terminal (or Workbench).
 2. Create the database:

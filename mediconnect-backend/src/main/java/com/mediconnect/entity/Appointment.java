@@ -41,6 +41,9 @@ public class Appointment {
     @Column(nullable = false)
     private AppointmentStatus status = AppointmentStatus.PENDING;
 
+    @OneToOne(mappedBy = "appointment", cascade = CascadeType.ALL, orphanRemoval = true)
+    private Prescription prescription;
+
     public enum AppointmentStatus {
         PENDING,
         CONFIRMED,

@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { ApiService } from '../../core/services/api.service';
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-doctor-dashboard',
@@ -7,12 +8,17 @@ import { ApiService } from '../../core/services/api.service';
   styleUrls: ['./doctor-dashboard.component.css']
 })
 export class DoctorDashboardComponent implements OnInit {
-  activeTab = 'today';
+  activeTab: 'overview' | 'appointments' | 'records' | 'availability' | 'reviews' = 'overview';
+  selectedDay: string = 'MONDAY';
+  currentUser: any;
+  // Trigger rebuild
   
   todayAppointments: any[] = [];
   allAppointments: any[] = [];
   medicalRecords: any[] = [];
   availabilities: any[] = [];
+  doctorReviews: any[] = [];
+  doctorProfile: any = null;
   
   daysOfWeek = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
   
@@ -23,21 +29,41 @@ export class DoctorDashboardComponent implements OnInit {
   selectedAppointment: any = null;
   prescriptionData = {
     diagnosis: '',
-    medicines: '',
+    medicinesArr: [{ name: '', frequency: '', duration: '', durationUnit: 'Days' }],
     notes: ''
   };
   
   // File Upload State
-  uploadPatientId: number | null = null;
-  selectedFile: File | null = null;
   isUploading = false;
+  uploadPatientId: any;
+  selectedFile: any;
 
-  constructor(private apiService: ApiService) {}
+  constructor(private apiService: ApiService, private authService: AuthService) {}
 
   ngOnInit(): void {
+    this.currentUser = this.authService.currentUserValue;
+    this.fetchProfile();
     this.fetchAppointments();
     this.fetchRecords();
     this.fetchAvailability();
+    this.fetchReviews();
+  }
+
+  fetchProfile() {
+    this.apiService.get<any>('/doctor/profile').subscribe({
+      next: (res) => {
+        this.doctorProfile = res;
+        console.log('DEBUG - Doctor Profile:', res);
+      },
+      error: (err) => console.error('Failed to fetch doctor profile', err)
+    });
+  }
+
+  fetchReviews() {
+    this.apiService.getMyReviews().subscribe({
+      next: (res) => this.doctorReviews = res,
+      error: (err) => console.error('Failed to fetch reviews', err)
+    });
   }
 
   showMessage(msg: string, error = false) {
@@ -47,8 +73,14 @@ export class DoctorDashboardComponent implements OnInit {
   }
 
   fetchAppointments() {
-    this.apiService.get<any[]>('/doctor/appointments/today').subscribe(res => this.todayAppointments = res);
-    this.apiService.get<any[]>('/doctor/appointments').subscribe(res => this.allAppointments = res);
+    this.apiService.get<any[]>('/doctor/appointments/today').subscribe(res => {
+      console.log('DEBUG - Today Appointments:', res);
+      this.todayAppointments = res;
+    });
+    this.apiService.get<any[]>('/doctor/appointments').subscribe(res => {
+      console.log('DEBUG - All Appointments:', res);
+      this.allAppointments = res;
+    });
   }
 
   fetchRecords() {
@@ -67,18 +99,47 @@ export class DoctorDashboardComponent implements OnInit {
 
   openPrescriptionModal(appt: any) {
     this.selectedAppointment = appt;
-    this.prescriptionData = { diagnosis: '', medicines: '', notes: '' };
+    this.prescriptionData = { 
+      diagnosis: '', 
+      medicinesArr: [{ name: '', frequency: '', duration: '', durationUnit: 'Days' }], 
+      notes: '' 
+    };
+  }
+
+  addMedicine() {
+    this.prescriptionData.medicinesArr.push({ name: '', frequency: '', duration: '', durationUnit: 'Days' });
+  }
+
+  removeMedicine(index: number) {
+    this.prescriptionData.medicinesArr.splice(index, 1);
   }
 
   submitPrescription() {
-    if (!this.selectedAppointment || !this.prescriptionData.diagnosis || !this.prescriptionData.medicines) return;
+    if (!this.selectedAppointment || !this.prescriptionData.diagnosis) return;
     
-    this.apiService.post(`/doctor/appointments/${this.selectedAppointment.id}/prescription`, this.prescriptionData).subscribe({
+    // Format: name * frequency unit
+    const formattedMedicines = this.prescriptionData.medicinesArr
+      .filter(m => m.name && m.frequency && m.duration)
+      .map(m => `${m.name} * ${m.frequency} ${m.duration} ${m.durationUnit}`)
+      .join(', ');
+
+    if (!formattedMedicines) {
+      this.showMessage('Please add at least one medicine', true);
+      return;
+    }
+    
+    const payload = {
+      diagnosis: this.prescriptionData.diagnosis,
+      medicines: formattedMedicines,
+      notes: this.prescriptionData.notes
+    };
+
+    this.apiService.post(`/doctor/appointments/${this.selectedAppointment.id}/prescription`, payload).subscribe({
       next: () => {
         this.showMessage('Prescription saved and appointment completed!');
         this.selectedAppointment = null;
         this.fetchAppointments();
-        this.fetchRecords(); // Update records with new prescription
+        this.fetchRecords(); 
       },
       error: (err) => {
         const errorMsg = err.error?.error || 'Failed to save prescription.';
@@ -90,13 +151,14 @@ export class DoctorDashboardComponent implements OnInit {
 
   fetchAvailability() {
     this.apiService.get<any[]>('/doctor/availability').subscribe(res => {
+      console.log('DEBUG - Fetched Availabilities:', res);
       this.availabilities = res;
     });
   }
 
   addAvailability(day: string) {
     this.availabilities.push({
-      dayOfWeek: day,
+      dayOfWeek: day.toUpperCase(),
       startTime: '09:00:00',
       endTime: '17:00:00',
       slotDuration: 30
@@ -108,14 +170,29 @@ export class DoctorDashboardComponent implements OnInit {
   }
 
   saveAvailability() {
-    this.apiService.post('/doctor/availability', this.availabilities).subscribe({
-      next: () => this.showMessage('Availability saved successfully'),
-      error: () => this.showMessage('Failed to save availability', true)
+    console.log('DEBUG - Availabilities before sanitize:', this.availabilities);
+    const payload = this.availabilities.map(a => ({
+      ...a,
+      startTime: a.startTime.length === 5 ? a.startTime + ':00' : a.startTime,
+      endTime: a.endTime.length === 5 ? a.endTime + ':00' : a.endTime
+    }));
+
+    console.log('DEBUG - Saving Availabilities Payload:', payload);
+    this.apiService.post('/doctor/availability', payload).subscribe({
+      next: () => {
+        console.log('DEBUG - Availability save SUCCESS');
+        this.showMessage('Availability saved successfully');
+        this.fetchAvailability();
+      },
+      error: (err) => {
+        console.error('DEBUG - Availability save ERROR:', err);
+        this.showMessage('Failed to save availability', true);
+      }
     });
   }
 
   hasAvailability(day: string): boolean {
-    return this.availabilities.some(a => a.dayOfWeek === day);
+    return this.availabilities.some(a => a.dayOfWeek?.toUpperCase() === day.toUpperCase());
   }
 
   // --- Clinical Document Upload ---
@@ -154,5 +231,9 @@ export class DoctorDashboardComponent implements OnInit {
   viewFile(fileId: number) {
     const url = `${this.apiService.apiUrl}/files/view/${fileId}`;
     window.open(url, '_blank');
+  }
+
+  openPrescriptionPrint(id: number) {
+    window.open(`/prescription/${id}`, '_blank');
   }
 }

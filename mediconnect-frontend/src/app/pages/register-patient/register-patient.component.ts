@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { NotificationService } from '../../core/services/notification.service';
 
 @Component({
   selector: 'app-register-patient',
@@ -12,12 +13,12 @@ export class RegisterPatientComponent implements OnInit {
   registerForm!: FormGroup;
   submitted = false;
   isLoading = false;
-  errorMessage = '';
 
   constructor(
     private fb: FormBuilder,
     private authService: AuthService,
-    private router: Router
+    private router: Router,
+    private notificationService: NotificationService
   ) {}
 
   ngOnInit(): void {
@@ -27,9 +28,10 @@ export class RegisterPatientComponent implements OnInit {
     
     // Pattern matches Backend regex exactly
     const passwordPattern = /^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=_]).{8,}$/;
+    const namePattern = /^[a-zA-Z ]*$/;
     
     this.registerForm = this.fb.group({
-      name: ['', Validators.required],
+      name: ['', [Validators.required, Validators.pattern(namePattern)]],
       email: ['', [Validators.required, Validators.email]],
       mobile: ['', [Validators.required, Validators.pattern('^[0-9]{10}$')]],
       password: ['', [Validators.required, Validators.pattern(passwordPattern)]]
@@ -40,7 +42,6 @@ export class RegisterPatientComponent implements OnInit {
 
   onSubmit(): void {
     this.submitted = true;
-    this.errorMessage = '';
 
     if (this.registerForm.invalid) {
       return;
@@ -49,19 +50,18 @@ export class RegisterPatientComponent implements OnInit {
     this.isLoading = true;
     this.authService.registerPatient(this.registerForm.value).subscribe({
       next: () => {
-        this.router.navigate(['/patient-dashboard']); // Auto-login handles redirect inside service
+        this.notificationService.showSuccess('Registration Successful! Welcome to MediConnect.');
+        this.router.navigate(['/patient-dashboard']);
       },
       error: (err) => {
         this.isLoading = false;
+        let errorMessage = 'Registration failed. Please try again.';
         if (err.error && err.error.error) {
-           this.errorMessage = err.error.error;
+           errorMessage = err.error.error;
         } else if (err.error && typeof err.error === 'object') {
-           // Handle global exception map for validation errors
-           const errMap = Object.values(err.error).join(', ');
-           this.errorMessage = errMap || 'Registration failed';
-        } else {
-           this.errorMessage = 'Registration failed. Please try again.';
+           errorMessage = Object.values(err.error).join(', ');
         }
+        this.notificationService.showError(errorMessage);
       }
     });
   }
